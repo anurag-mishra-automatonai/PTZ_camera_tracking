@@ -1,0 +1,35 @@
+# ───────────────────────────────────────────────────────────────────────────
+#  docker compose up    →  builds + runs the tracker with GPU + X11 display.
+#
+#  Prereqs on the host:
+#    - NVIDIA driver + nvidia-container-toolkit installed
+#    - `xhost +local:docker`  run once before `docker compose up` (X11 access)
+#    - your model placed in ./models/  (this dir is mounted to /models)
+# ───────────────────────────────────────────────────────────────────────────
+services:
+  tracker:
+    build: .
+    image: ptz-tracker:latest
+    container_name: ptz-tracker
+    # GPU access (requires nvidia-container-toolkit)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      - DISPLAY=${DISPLAY}                 # X11 display from host
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+    env_file:
+      - .env                               # your runtime config (gitignored)
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw    # X11 socket for the GUI window
+      - ./models:/models:ro                 # mount your .pt models here
+      - ./app:/app/app                      # live-edit code without rebuild
+    network_mode: host                      # reach the camera on the LAN directly
+    # Choose which script to run:
+    command: python3 track.py
+    # command: python3 05_reid_track.py

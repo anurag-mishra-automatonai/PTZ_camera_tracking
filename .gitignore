@@ -1,0 +1,43 @@
+# ── Model weights — NEVER commit (keeps the repo small, no Git LFS needed) ──
+*.pt
+*.pth
+*.onnx
+*.engine
+*.trt
+*.weights
+*.bin
+
+# ── Secrets / site-specific config ──
+.env
+app/home.json
+app/home.json.bak
+app/roi.json
+*.bak
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.mini/
+
+# ── Ultralytics / training artifacts ──
+runs/
+*.cache
+
+# ── Media (recordings, screenshots) ──
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.jpg
+*.jpeg
+*.png
+
+# ── OS / editor ──
+.DS_Store
+.idea/
+.vscode/
+*.swp

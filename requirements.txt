@@ -1,0 +1,20 @@
+# ───────────────────────────────────────────────────────────────────────────
+# Python dependencies for the PTZ tracking app.
+#
+# IMPORTANT — torch is installed SEPARATELY with the CUDA wheel index, NOT
+# from here, because the default PyPI torch is CPU-only. See README.
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+#
+# Versions pinned to a known-good combination (tested on Quadro T1000 / CUDA 12.6).
+# ───────────────────────────────────────────────────────────────────────────
+
+ultralytics==8.3.159
+opencv-python==4.12.0.88
+numpy==2.2.6
+requests==2.31.0
+urllib3==2.0.7
+python-dotenv==1.0.1
+
+# Optional — only needed by debug/02_keys_camera.py keyboard-only fallback mode.
+# Requires sudo on Linux. Uncomment if you use that fallback.
+# keyboard==0.13.5
