@@ -33,4 +33,4 @@ ENV YOLO_MODEL=/app/models/yolo26m.engine \
     HOME_CONFIG_PATH=/app/home.json \
     ROI_CONFIG_PATH=/app/roi.json
 
-CMD ["python3", "08_home_updated_code.py"]
+CMD ["bash","python3", "08_home_updated_code.py"]
