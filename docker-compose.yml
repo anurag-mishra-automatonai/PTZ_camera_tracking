@@ -23,6 +23,8 @@ services:
       - DISPLAY=${DISPLAY}                 # X11 display from host
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=all
+      - REQUIRE_GPU=1                      # fail fast if the GPU isn't visible
+                                           # (set 0 to allow slow CPU fallback)
     env_file:
       - .env                               # your runtime config (gitignored)
     volumes:

@@ -35,11 +35,19 @@ RUN pip3 install -r requirements.txt
 # Copy the application code (app/ and debug/). Models/.env are mounted, not copied.
 COPY app/   ./app/
 COPY debug/ ./debug/
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 # Default model location (override with -e YOLO_MODEL=... or .env)
 ENV YOLO_MODEL=/models/yolo11s.pt
+# Set REQUIRE_GPU=1 to make the container REFUSE to run on CPU (fail fast if
+# you forgot --gpus all). Leave unset to allow a slow CPU fallback.
+ENV REQUIRE_GPU=0
 
 WORKDIR /app/app
+
+# entrypoint runs the GPU preflight, then execs the CMD below.
+ENTRYPOINT ["/entrypoint.sh"]
 
 # Default: run the main tracker. Override with `docker run ... python3 05_reid_track.py`
 CMD ["python3", "track.py"]
