@@ -1,0 +1,80 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# BoT-SORT configuration — tuned for PTZ single-object tracking
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# This file is loaded by track.py via an EXPLICIT absolute path in
+# TRACKER_YAML. Do not move or rename it without updating track.py.
+#
+# Why we override the defaults
+# ----------------------------
+# Ultralytics' default botsort.yaml is tuned for MOT benchmark videos:
+# crowded scenes, many similar objects, static cameras, detector
+# confidences in the 0.7+ range. Our scenario is the opposite — one
+# subject (bottle / plane), camera physically moves while tracking,
+# detector confidence often as low as 0.2 because the target may be
+# small/far. Every default below has been adjusted with that in mind.
+
+# ── Core tracker selection ───────────────────────────────────────────────────
+tracker_type: botsort   # do not change — track.py assumes BoT-SORT semantics
+
+# ── Confidence thresholds (the big ones) ─────────────────────────────────────
+# These MUST be ≤ your YOLO_CONF in track.py (currently 0.15). If they're
+# higher, valid detections from YOLO get dropped at the tracker stage and
+# you never see stable IDs even though the bottle is clearly detected.
+
+track_high_thresh: 0.15
+  # First-pass association threshold. Detections above this get matched to
+  # existing tracks with high priority. Default 0.5 was throwing away most
+  # of our low-confidence detections.
+
+track_low_thresh: 0.01
+  # Second-pass threshold — used to keep already-locked tracks alive when
+  # the detection briefly weakens (motion blur, partial occlusion).
+  # Lowered from 0.05 → 0.01 because debug_02 showed conf dipping below
+  # 0.05 on perfectly visible bottles, killing tracks and forcing new IDs.
+  # With 0.01 the original track survives almost any detection wobble.
+
+new_track_thresh: 0.25
+  # The bar for promoting a detection into a CONFIRMED track (the moment
+  # track_id flips from None to an integer). Default 0.6 meant we often
+  # never confirmed a lock at all — every track stayed tentative.
+
+# ── Track persistence ────────────────────────────────────────────────────────
+track_buffer: 90
+  # Frames to keep a "dead" track alive in case it reappears (Kalman
+  # prediction continues during this window). At 30 fps that's 3.0 seconds.
+  # Raised from 60 → 90 so the original ID has more chance to survive a
+  # conf dip before BoT-SORT decides to issue a new ID. This works in
+  # tandem with spatial adoption in tracker_state.py: longer buffer means
+  # adoption is the FALLBACK, not the common path.
+
+# ── Matching strictness ──────────────────────────────────────────────────────
+match_thresh: 0.65
+  # IoU threshold for associating a detection to an existing track.
+  # Default 0.8 was the single biggest cause of "lock keeps breaking" when
+  # the PTZ pans fast — between two frames the bottle's bounding box can
+  # easily shift by more than 20%. 0.65 tolerates faster apparent motion
+  # without false-merging different objects (we only have one anyway).
+
+fuse_score: true
+  # Combine YOLO confidence with IoU when scoring associations.
+
+# ── BoT-SORT specific: camera motion compensation ────────────────────────────
+gmc_method: sparseOptFlow
+  # Global Motion Compensation method. sparseOptFlow uses sparse optical
+  # flow to estimate how much the BACKGROUND moved between frames, then
+  # subtracts that motion when comparing track positions. This is the
+  # whole reason we picked BoT-SORT over ByteTrack.
+  #
+  # Alternatives: 'none' (disable — only use if camera is fully static),
+  #               'orb', 'ecc' (slower, sometimes more accurate)
+
+# ── ReID (Re-Identification via appearance) ──────────────────────────────────
+# ReID adds an appearance-feature comparison on top of motion-based matching.
+# Useful when you have multiple visually distinct objects and need to tell
+# them apart after long occlusions. For single-object PTZ tracking it adds
+# overhead with little benefit. Keep OFF unless field testing reveals
+# identity switches across distinct objects.
+proximity_thresh: 0.5
+appearance_thresh: 0.25
+with_reid: false

@@ -1,0 +1,83 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ByteTrack configuration — tuned for PTZ single-object tracking
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# Why this file exists
+# --------------------
+# Sibling to botsort.yaml. Same camera, same YOLO, same person/plane subject.
+# To run an apples-to-apples comparison between ByteTrack and BoT-SORT, the
+# SHARED tuning values (confidence thresholds, match strictness, buffer)
+# are deliberately identical between the two files. The only difference is
+# the algorithm itself.
+#
+# What ByteTrack is missing vs. BoT-SORT
+# --------------------------------------
+# Three features we tuned in botsort.yaml DO NOT EXIST in ByteTrack and
+# therefore aren't in this file:
+#
+#   gmc_method          (Global Motion Compensation)
+#     BoT-SORT subtracts the apparent background motion when comparing
+#     positions, so a PTZ pan doesn't make every object look like it
+#     "jumped". ByteTrack assumes a STATIC CAMERA. Practical effect: when
+#     the camera pans fast, ByteTrack's IoU between consecutive frames
+#     drops and it may declare the tracked person a new object → ID swap.
+#
+#   with_reid + proximity/appearance_thresh   (appearance Re-ID)
+#     BoT-SORT can re-attach the SAME ID when a previously-seen target
+#     reappears, using a learned feature vector ("this looks like the
+#     person who was here 4 seconds ago"). ByteTrack matches purely on
+#     motion. Practical effect: a person who walks out of frame for >2s
+#     will get a new ID on re-entry, even though it's the same person.
+#
+# These two omissions mean ByteTrack is GENERALLY WORSE for this PTZ
+# scenario. We test anyway so we have data, not just opinions.
+#
+# Schema note
+# -----------
+# Do NOT add gmc_method, with_reid, proximity_thresh, or appearance_thresh
+# here — ByteTrack's loader rejects fields it doesn't know. Stick to the
+# fields below.
+
+tracker_type: bytetrack
+
+# ── Confidence thresholds (matched to botsort.yaml) ──────────────────────────
+# These MUST be ≤ YOLO_CONF in track.py (currently 0.20). If they're higher,
+# YOLO detections get discarded at the tracker stage and IDs never stabilize.
+
+track_high_thresh: 0.15
+  # First-pass association threshold. Detections above this get matched to
+  # existing tracks. Default 0.5 was discarding most low-confidence detections.
+
+track_low_thresh: 0.05
+  # Second-pass threshold. ByteTrack's signature is keeping LOW-confidence
+  # detections in a second association step (most other trackers drop them).
+  # Useful when a target gets briefly occluded — the conf drop wouldn't kill
+  # the track. Setting this very low lets us coast through detection dips.
+
+new_track_thresh: 0.25
+  # Confidence required to PROMOTE a detection from "tentative" to a
+  # confirmed track ID. Default 0.6 meant tracks often never confirmed
+  # at all on low-conf subjects. 0.25 keeps it just above YOLO_CONF.
+
+# ── Track persistence ────────────────────────────────────────────────────────
+track_buffer: 150
+  # Frames to keep a "dead" track alive in case it reappears. At 30fps this
+  # is 6.0 seconds. Aligned with TRACKER_COAST_FRAMES=150 in track.py.
+  #
+  # Caveat unique to ByteTrack: WITHOUT Re-ID, holding a dead track alive
+  # for 6s is mostly futile — when the target reappears, ByteTrack will
+  # only re-attach the old ID if the bbox is in roughly the same spatial
+  # area (and the camera hasn't panned much). For your PTZ this often
+  # won't be the case, so you'll see new IDs anyway. The buffer is here
+  # for consistency with botsort.yaml; the practical occlusion-recovery
+  # behavior is what we're testing.
+
+# ── Matching strictness ──────────────────────────────────────────────────────
+match_thresh: 0.65
+  # IoU threshold for associating a detection to an existing track.
+  # Default 0.8 caused "lock keeps breaking" when the PTZ pans fast —
+  # bbox positions shift >20% between frames. 0.65 is more forgiving.
+
+fuse_score: true
+  # Combine YOLO confidence with IoU when scoring associations. On for
+  # parity with the BoT-SORT config.
